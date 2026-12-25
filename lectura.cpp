@@ -137,7 +137,6 @@ bool Horario::leer(string carpeta) {
         return false;
     }
 
-    padre.resize(tramos.size());
     return true;
 }
 

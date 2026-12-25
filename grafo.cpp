@@ -199,10 +199,12 @@ void Grafo::camino(int origen, int destino, bool anchura) {
 
     list<int> recorrido;
     int actual = destino;
-    int tiempo = 0;
-    while (actual != origen) {
-        recorrido.push_front(actual);
-        tiempo += coste(P[actual], actual);
+    int tiempo = anchura ? 0 : D[destino];
+        while (actual != origen) {
+            recorrido.push_front(actual);
+            if (anchura) {
+                tiempo += coste(P[actual], actual);
+            }
         actual = P[actual];
     }
     cout << "Sin horarios: " << recorrido.size()

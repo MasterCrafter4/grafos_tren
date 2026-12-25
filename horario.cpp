@@ -82,17 +82,15 @@ void Horario::calcular(int origen, int inicio, int margen, int destino) {
             break;
         }
 
-        // Para seguir a bordo no hace falta volver a subir.
-        if (t.anterior != -1 && padre[t.anterior] != -2) {
+        // Si podemos subir en el origen, el recorrido empieza aquí.
+        if (t.origen == origen && t.subir) {
+            padre[i] = -1;
+        }
+        else if (t.anterior != -1 && padre[t.anterior] != -2) {
             padre[i] = t.anterior;
         }
         else if (t.subir) {
-            if (t.origen == origen) {
-                padre[i] = -1;
-            }
-            else {
-                padre[i] = cambiar(t, margen);
-            }
+            padre[i] = cambiar(t, margen);
         }
         if (padre[i] != -2 && t.bajar) {
             anotar(i);
@@ -176,12 +174,14 @@ void Horario::circuito(int horas, int margen) {
     int visitas = 0;
     vector<bool> visitada(red.numElem(), false);
     list<int> ida, vuelta;
+    vector<int> opciones, padreIda;
     cout << "Estancia mínima: " << horas << " h. Margen general: "
          << margen / 60 << " min" << '\n';
 
     while (inicio < limite()) {
         calcular(actual, inicio, margen, -1);
-        vector<int> opciones = ultimo;
+        opciones.swap(ultimo);
+        padreIda.swap(padre);
         int elegido = -1;
         int salida = 0;
 
@@ -215,7 +215,8 @@ void Horario::circuito(int horas, int margen) {
         if (elegido == -1) {
             break;
         }
-        calcular(actual, inicio, margen, elegido);
+        ultimo.swap(opciones);
+        padre.swap(padreIda);
         reconstruir(elegido, ida);
         string ciudad = red.estacion(elegido).getCiudad();
         visitas++;
