@@ -1,0 +1,5 @@
+# Archivos de macOS
+.DS_Store
+
+# Archivos objeto de C++
+*.o
