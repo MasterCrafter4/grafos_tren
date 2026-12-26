@@ -12,3 +12,8 @@ __pycache__/
 
 # Ejecutable
 *.out
+/grafos.exe
+
+# Datos extraídos y regenerados localmente
+/originales/
+/datos_nuevos/

@@ -5,6 +5,7 @@ las comprobaciones en la terminal.
 import csv
 import re
 import subprocess
+import sys
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -48,10 +49,18 @@ def hm(t):
 def ejecutar():
     # Una carga de la red, 27 circuitos. El comando circuito incluye los trenes
     # y la misma fila de métricas que comparar, sin duplicar la planificación.
-    subprocess.run(['make', '-B', 'a.out'], cwd=BASE, check=True, stdout=subprocess.DEVNULL)
+    if sys.platform == 'win32':
+        ejecutable = BASE / 'grafos.exe'
+        fuentes = ['main.cpp', 'interprete.cpp', 'estacion.cpp', 'grafo.cpp',
+                   'horario.cpp', 'circuito.cpp']
+        subprocess.run(['g++', '-std=c++11', '-O2', '-static', *fuentes,
+                        '-o', ejecutable.name], cwd=BASE, check=True)
+    else:
+        ejecutable = BASE / 'a.out'
+        subprocess.run(['make', '-B', 'a.out'], cwd=BASE, check=True, stdout=subprocess.DEVNULL)
     casos = [(h, m, a) for h in HORAS for m in MARGENES for a in METODOS]
     ordenes = ''.join(f'circuito {a.lower()} {h} {m}\n' for h, m, a in casos)
-    proceso = subprocess.run([str(BASE / 'a.out')], cwd=BASE, input=ordenes+'salir\n',
+    proceso = subprocess.run([str(ejecutable)], cwd=BASE, input=ordenes+'salir\n',
                              stdout=subprocess.PIPE, encoding='utf-8', check=True)
     bloques = proceso.stdout.split('Estancia mínima: ')[1:]
     if len(bloques) != len(casos):

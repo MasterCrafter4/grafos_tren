@@ -22,11 +22,42 @@ Si ya utilizas Git, también puedes descargar el proyecto con `git clone https:/
 
 La terminal es la ventana donde escribiremos las instrucciones para ejecutar el proyecto. Introduce **una orden a la vez**, pulsa Intro y espera a que termine antes de pasar a la siguiente.
 
-### Abrir la terminal en la carpeta del proyecto
+### Windows con Visual Studio Code
+
+1. Abre [VS Code](https://code.visualstudio.com/download) y pulsa **Archivo → Abrir carpeta**. Elige la carpeta donde están `main.cpp` y `datos_grafo`.
+2. Pulsa **Terminal → Nueva terminal**. Si la terminal no es **PowerShell**, elígela en la flecha junto al botón **+**.
+3. En esa terminal, comprueba si tienes el compilador de C++.
+
+```powershell
+g++ --version
+```
+
+Si aparece la versión, puedes compilar directamente. Si Windows no reconoce `g++`, instala el compilador una sola vez con esta orden. Al terminar, cierra todas las ventanas de VS Code, abre de nuevo el proyecto y vuelve a comprobar la versión.
+
+```powershell
+winget install --id BrechtSanders.WinLibs.POSIX.UCRT --exact
+```
+
+**Compilar y ejecutar en PowerShell**
+
+Copia las siguientes órdenes en la terminal de VS Code. La primera permite mostrar los acentos, la segunda compila todos los módulos y la última abre el menú.
+
+```powershell
+chcp 65001
+g++ -std=c++11 -O2 -static main.cpp interprete.cpp estacion.cpp grafo.cpp horario.cpp circuito.cpp -o grafos.exe
+.\grafos.exe
+```
+
+Cuando aparezca el menú, escribe `comparar 24 15` y pulsa Intro. Para cerrar el programa escribe `salir`. Si vuelves otro día y el código sigue igual, basta con ejecutar `.\grafos.exe`.
+
+**Ya puedes pasar al paso 4 para consultar los comandos.** Si quieres repetir la limpieza o generar las gráficas, escribe primero `salir` y sigue el apartado de Windows del paso 3 o del paso 5.
+
+### macOS y Ubuntu
 
 - **macOS.** En Finder, haz clic derecho sobre la carpeta descomprimida y selecciona **Nueva terminal en la carpeta**. Según tu versión puede estar dentro de **Servicios**.
 - **Ubuntu.** Abre la carpeta, haz clic derecho en un espacio vacío y selecciona **Abrir en una terminal**.
-- **Windows.** Para seguir estas instrucciones utiliza Ubuntu mediante [WSL](https://learn.microsoft.com/es-es/windows/wsl/install), que permite ejecutar Linux en Windows. Una vez instalado, abre la carpeta descomprimida en el Explorador de archivos, escribe `wsl` en la barra de direcciones y pulsa Intro. Sigue las instrucciones de Ubuntu.
+
+#### Comprobar la carpeta
 
 Escribe lo siguiente para ver los archivos de la carpeta actual.
 
@@ -36,7 +67,7 @@ ls
 
 Si ves `Makefile` y `main.cpp`, estás en el lugar correcto. Si solo aparece otra carpeta llamada `grafos_tren-main`, ábrela y vuelve a iniciar la terminal allí.
 
-### Herramientas necesarias
+#### Herramientas necesarias
 
 Utilizamos `g++` para convertir el código en C++ en un programa que pueda ejecutar el equipo. La herramienta `make` lee el archivo `Makefile` y se encarga de compilar los módulos en el orden necesario.
 
@@ -48,14 +79,14 @@ Si ya tienes estas herramientas, pasa directamente a **Compilar**.
 xcode-select --install
 ```
 
-**En Ubuntu o Windows con Ubuntu**, ejecuta estas órdenes. También instalan las herramientas de Python para los pasos 3 y 5. Si se solicita tu contraseña, escríbela y pulsa Intro aunque no aparezcan caracteres en pantalla.
+**En Ubuntu**, ejecuta estas órdenes. También instalan las herramientas de Python para los pasos 3 y 5. Si se solicita tu contraseña, escríbela y pulsa Intro aunque no aparezcan caracteres en pantalla.
 
 ```bash
 sudo apt update
 sudo apt install build-essential python3 python3-venv python3-pip
 ```
 
-### Compilar
+#### Compilar
 
 ```bash
 make
@@ -65,56 +96,40 @@ Al terminar se genera un archivo llamado `a.out`. Este es el programa que vamos 
 
 ## 3. Repetir la limpieza de los datos originales (opcional)
 
-Para este paso y para las gráficas necesitas Python 3.9 o posterior. Comprueba qué versión tienes instalada.
+Para usar los CSV que acompañan al proyecto puedes saltarte este paso. La limpieza y las gráficas necesitan Python 3.9 o posterior. Comprueba la versión con `py -3 --version` en Windows o `python3 --version` en macOS y Ubuntu. Si falta, instala [Python](https://www.python.org/downloads/) y vuelve a abrir la terminal.
 
-```bash
-python3 --version
+Coloca `Renfe_Originales.zip` junto a `limpiar_grafos.py`. Dentro del ZIP están `estaciones.csv`, `google_transit.zip` y `fomento_transit.zip`. Las tres primeras órdenes extraen esos archivos. La última procesa los horarios y genera los seis CSV en una carpeta nueva llamada `datos_nuevos`, conservando los de `datos_grafo`.
+
+**Windows · PowerShell de VS Code**
+
+```powershell
+py -3 -m zipfile -e Renfe_Originales.zip originales
+py -3 -m zipfile -e originales/google_transit.zip originales/google_transit
+py -3 -m zipfile -e originales/fomento_transit.zip originales/fomento_transit
+py -3 limpiar_grafos.py originales --salida datos_nuevos
 ```
 
-Si aparece, por ejemplo, `Python 3.12.4`, puedes continuar. Si en macOS falta Python o la versión es anterior a 3.9, descarga el [instalador de Python para macOS](https://www.python.org/downloads/macos/). Después de instalarlo, vuelve a abrir la terminal en la carpeta del proyecto.
-
-### Extraer los archivos de Renfe
-
-Busca `Renfe_Originales.zip` junto a `limpiar_grafos.py`. Este segundo ZIP contiene los datos de Renfe que utilizamos en la práctica. Si ya tienes la carpeta `originales` descomprimida, puedes saltarte esta orden.
+**macOS y Ubuntu**
 
 ```bash
-python3 -m zipfile -e Renfe_Originales.zip .
+python3 -m zipfile -e Renfe_Originales.zip originales
+python3 -m zipfile -e originales/google_transit.zip originales/google_transit
+python3 -m zipfile -e originales/fomento_transit.zip originales/fomento_transit
+python3 limpiar_grafos.py originales --salida datos_nuevos
 ```
 
-Incluye el punto del final. Indica que los archivos se extraerán en la carpeta actual. Dentro de `originales` deben quedar los siguientes elementos.
-
-| Archivo o carpeta | Contenido |
-|---|---|
-| `estaciones.csv` | Listado de estaciones de Renfe. |
-| `google_transit` | Horarios de alta velocidad, larga distancia y media distancia. |
-| `fomento_transit` | Horarios de Cercanías y Rodalies y reglas de transbordo. |
-
-### Volver a generar los datos del proyecto
-
-1. En el explorador de archivos, cambia el nombre de la carpeta `datos_grafo` a `datos_referencia`. Así conservarás los resultados originales para compararlos después. El programa de limpieza necesita que el nombre `datos_grafo` esté libre.
-2. Vuelve a la terminal y ejecuta la siguiente orden. Python ya incluye todo lo necesario para realizar la limpieza.
-
-```bash
-python3 limpiar_grafos.py originales
-```
-
-Espera a que termine. Se creará una nueva carpeta `datos_grafo` con seis archivos CSV. Para comprobar si coinciden con los que descargaste, ejecuta lo siguiente.
-
-```bash
-diff -rq datos_referencia datos_grafo
-```
-
-Si la terminal vuelve a permitirte escribir sin mostrar ningún mensaje, los archivos coinciden. Si la limpieza se interrumpió, puedes recuperar los datos de partida cambiando el nombre de la carpeta incompleta y devolviendo a `datos_referencia` su nombre original, `datos_grafo`. En los pasos 4 y 5 se utilizarán los datos que acabas de generar.
+Si ya existe `datos_nuevos`, elige otro nombre en `--salida`. Para probar los datos recién generados, ejecuta `.\grafos.exe datos_nuevos` en Windows o `./a.out datos_nuevos` en macOS y Ubuntu. Las gráficas del paso 5 utilizan la carpeta `datos_grafo`.
 
 ## 4. Ejecutar el programa y consultar un recorrido
 
-Desde la terminal escribe lo siguiente.
+Si ya tienes el menú en pantalla, continúa con `resumen`. Para abrirlo desde la terminal utiliza la orden correspondiente a tu sistema.
 
-```bash
-./a.out
-```
+| Sistema | Orden |
+|---|---|
+| Windows · PowerShell de VS Code | `.\grafos.exe` |
+| macOS y Ubuntu | `./a.out` |
 
-**El programa espera que escribas un comando aunque no aparezca ningún menú.** Escribe `resumen` y pulsa Intro. Deberías obtener 1.470 estaciones, 3.893 arcos dirigidos, 73.534 circulaciones y 936.668 tramos con horario.
+Al terminar de cargar los datos, el programa muestra automáticamente el menú de comandos. Escribe `resumen` y pulsa Intro. Deberías obtener 1.470 estaciones, 3.893 arcos dirigidos, 73.534 circulaciones y 936.668 tramos con horario.
 
 A continuación, escribe este comando dentro del programa.
 
@@ -152,37 +167,31 @@ Se pueden cambiar los dos números. Por ejemplo, `comparar 12 30` reserva 12 hor
 
 ## 5. Repetir los 27 circuitos y generar las gráficas
 
-Si te saltaste el paso 3, comprueba primero que tienes Python 3.9 o posterior con `python3 --version`. Al principio del paso 3 se explica cómo instalarlo.
+Para dibujar las gráficas usamos **Matplotlib**. Instalaremos esta biblioteca en una carpeta llamada `.venv` para que solo afecte a este proyecto. Si todavía no tienes Python, consulta el principio del paso 3.
 
-Para dibujar las gráficas utilizamos **Matplotlib**, una biblioteca que añade a Python las herramientas para crear y guardar imágenes. Vamos a instalarla en un **entorno virtual**, una carpeta del proyecto en la que podemos instalar lo que necesitamos sin cambiar los paquetes de Python de otros proyectos.
+### Windows · PowerShell de VS Code
 
-### La primera vez
+Cuando hayas salido del menú, ejecuta estas tres órdenes en la misma terminal. La primera crea el entorno, la segunda instala Matplotlib y la tercera genera las gráficas. Si ya preparaste el entorno, solo necesitas la última orden.
 
-**1. Crea el entorno virtual.** Esta orden crea una carpeta llamada `.venv`. Es normal que no la veas en el explorador porque su nombre empieza por un punto.
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install matplotlib
+.\.venv\Scripts\python.exe visualizar.py
+```
+
+El script usa `g++` para volver a compilar `grafos.exe`. Cierra cualquier otra copia del programa antes de ejecutarlo.
+
+### macOS y Ubuntu
+
+La primera vez, ejecuta las tres órdenes. En adelante basta con la última.
 
 ```bash
 python3 -m venv .venv
+.venv/bin/python -m pip install matplotlib
+.venv/bin/python visualizar.py
 ```
 
-**2. Activa el entorno.** Así le indicas a esta terminal que utilice el Python de la carpeta que acabas de crear.
-
-```bash
-source .venv/bin/activate
-```
-
-Normalmente aparecerá `(.venv)` al principio de la línea. No tienes que escribirlo.
-
-**3. Instala Matplotlib.** La herramienta `pip` descarga e instala la biblioteca. Necesitarás conexión a Internet para descargarla.
-
-```bash
-python3 -m pip install matplotlib
-```
-
-**4. Genera las gráficas.** Espera a que termine la instalación anterior y ejecuta lo siguiente.
-
-```bash
-python3 visualizar.py
-```
+### Comprobaciones
 
 El programa combina tres estancias (12, 24 y 48 horas), tres márgenes de transbordo (5, 15 y 30 minutos) y las tres estrategias. Comprueba los viajes contra los CSV, las estancias, los transbordos, que las ciudades no se repitan y que se regrese a Murcia dentro del plazo.
 
@@ -206,26 +215,13 @@ Cada celda indica cuántas ciudades se visitan con márgenes de **5, 15 y 30 min
 | 24 horas | 9 / 9 / 9 | 7 / 7 / 7 | 12 / 12 / 12 |
 | 48 horas | 6 / 6 / 6 | 6 / 6 / 6 | 6 / 6 / 6 |
 
-### Cuando termines y cuando vuelvas a abrir el proyecto
-
-Para dejar de utilizar el entorno virtual en la terminal, escribe lo siguiente.
-
-```bash
-deactivate
-```
-
-La carpeta y la biblioteca quedan guardadas. Si otro día quieres repetir la experimentación, abre una terminal en la misma carpeta del proyecto y ejecuta estas dos órdenes, una por una.
-
-```bash
-source .venv/bin/activate
-python3 visualizar.py
-```
-
 ## Si algo falla
 
-- **El programa muestra la lista de comandos cuando escribes una orden de Python.** Escribe `salir` para volver a la terminal y repite la orden allí.
-- **Aparece `No se pudieron cargar los datos`.** Comprueba que `datos_grafo` esté junto a `a.out` y que contenga los seis CSV.
-- **Aparece `No module named matplotlib`.** Repite los pasos de activación del entorno e instalación de Matplotlib en la misma terminal en la que vas a generar las gráficas.
+- **Windows no reconoce `g++`.** Si acabas de instalar el compilador, cierra todas las ventanas de VS Code y vuelve a abrir la carpeta. Comprueba `g++ --version` en una terminal nueva. Si tampoco está disponible `winget`, consulta la [instalación de WinGet](https://learn.microsoft.com/es-es/windows/package-manager/winget/).
+- **PowerShell no encuentra `.\grafos.exe`.** Comprueba con `dir` que estás en la carpeta de `main.cpp` y revisa si la orden de compilación mostró algún error.
+- **El programa muestra el menú cuando escribes una orden de Python.** Escribe `salir` y repite la orden en la terminal.
+- **Aparece `No se pudieron cargar los datos`.** Comprueba que `datos_grafo` esté en la carpeta desde la que ejecutas el programa y que contenga los seis CSV.
+- **Aparece `No module named matplotlib`.** Repite las órdenes del paso 5 para tu sistema usando el Python de `.venv`.
 
 ## Procedencia de los datos
 

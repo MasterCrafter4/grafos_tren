@@ -2,8 +2,8 @@
 """AED1 T3.1. Preprocesamiento de Renfe para un grafo temporal dirigido.
 
 Python 3.9+, sin dependencias. Ejecutar python3 limpiar_grafos.py ~/grafos
-Entrada: estaciones.csv, google_transit/nacional_*.txt y
-fomento_transit/cercanias_*.txt. Salida: CSV UTF-8 separados por ';'.
+Entrada: estaciones.csv y los TXT de google_transit y fomento_transit.
+Se admiten los prefijos nacional_ y cercanias_. Salida: CSV UTF-8 separados por ';'.
 Los algoritmos de búsqueda y la evaluación de visitas se reservan para C++.
 Código elaborado con ayuda de ChatGPT.
 """
@@ -33,7 +33,10 @@ ALIAS.update({"CORUÑA (A)": "A Coruña", "DONOSTIA/SAN SEBASTIÁN": "San Sebast
 
 def archivo(base, red, tabla):
     carpeta, prefijo = REDES[red]
-    return base / carpeta / f"{prefijo}_{tabla}.txt"
+    ruta = base / carpeta / f"{prefijo}_{tabla}.txt"
+    if ruta.exists():
+        return ruta
+    return base / carpeta / f"{tabla}.txt"
 
 
 def leer(ruta):

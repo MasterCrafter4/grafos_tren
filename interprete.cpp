@@ -60,6 +60,7 @@ static void procesar_circuito(string comando, istringstream& entrada, Horario& h
 void interpretar(Horario& horario) {
     Grafo& grafo = horario.getGrafo();
     string linea, comando, sobra;
+    menu();
     while (getline(cin, linea)) {
         istringstream entrada(linea);
         if (!(entrada >> comando)) {
