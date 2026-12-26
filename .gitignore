@@ -3,3 +3,12 @@
 
 # Archivos objeto de C++
 *.o
+
+# Entorno virtual de Python
+.venv/
+
+# Caché de Python
+__pycache__/
+
+# Ejecutable
+*.out

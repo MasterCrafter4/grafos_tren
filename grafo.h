@@ -24,12 +24,6 @@ private:
     int murcia;
     int contador;
 
-    // RECORRIDOS.
-    void bpp(int v, std::vector<bool>& marca);
-    void bpa(int origen, std::vector<int>& D, std::vector<int>& P);
-    void dijkstra(int origen, std::vector<int>& D, std::vector<int>& P);
-    int coste(int origen, int destino);
-
 public:
     Grafo();
     bool leer(std::string fichero);
@@ -38,11 +32,11 @@ public:
     int getMurcia();
     Estacion& estacion(int id);
     void candidatas();
-    void sucesores(int origen);
-    void resumen(int origen);
-    void camino(int origen, int destino, bool anchura);
-    void comparar(int origen);
-    void comprobarFloyd();
+    void resumen();
+
+    // D guarda la distancia y P un único predecesor por estación.
+    void bpa(int origen, std::vector<int>& D, std::vector<int>& P);
+    void dijkstra(int origen, std::vector<int>& D, std::vector<int>& P);
 };
 
 #endif

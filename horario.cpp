@@ -2,11 +2,174 @@
 #include <iostream>
 #include <sstream>
 #include <iomanip>
+#include <fstream>
+#include <cstdio>
 
 using namespace std;
 
+// Lee una fila de los CSV generados por limpiar_grafos.py.
+static bool separar(string linea, string campos[], int n) {
+    if (!linea.empty() && linea.back() == '\r') {
+        linea.pop_back();
+    }
+    istringstream entrada(linea);
+    for (int i = 0; i < n; i++) {
+        if (!getline(entrada, campos[i], ';')) {
+            return false;
+        }
+    }
+    return entrada.eof();
+}
+
+bool Horario::leerViajes(string fichero) {
+    ifstream entrada(fichero);
+    string linea, campos[7];
+    getline(entrada, linea);
+
+    while (getline(entrada, linea)) {
+        if (!separar(linea, campos, 7) || campos[0] != to_string(viajes.size()) ||
+            campos[6] != "2") {
+            return false;
+        }
+        Viaje nuevo;
+        nuevo.red = campos[1];
+        nuevo.ruta = campos[4];
+        nuevo.linea = campos[5];
+        viajes.push_back(nuevo);
+    }
+    return entrada.eof() && !viajes.empty();
+}
+
+// Las reglas de este lote son de tipo 2 y no dependen del trip_id.
+bool Horario::leerCambios(string fichero) {
+    ifstream entrada(fichero);
+    string linea, campos[8];
+    getline(entrada, linea);
+    reglas.resize(red.numElem());
+
+    while (getline(entrada, linea)) {
+        Transbordo nuevo;
+        int destino;
+        if (!separar(linea, campos, 8) || campos[6] != "2" ||
+            !campos[4].empty() || !campos[5].empty() ||
+            !(istringstream(campos[0]) >> nuevo.origen) ||
+            !(istringstream(campos[1]) >> destino) ||
+            !(istringstream(campos[7]) >> nuevo.minimo) ||
+            nuevo.origen < 0 || nuevo.origen >= red.numElem() ||
+            destino < 0 || destino >= red.numElem() || nuevo.minimo <= 0) {
+            return false;
+        }
+        nuevo.rutaDe = campos[2];
+        nuevo.rutaA = campos[3];
+        if (nuevo.origen != destino && (!nuevo.rutaDe.empty() || !nuevo.rutaA.empty())) {
+            return false;
+        }
+        reglas[destino].push_back(nuevo);
+    }
+    return entrada.eof();
+}
+
+// Guarda cada horario y añade la conexión al grafo sin horarios.
+bool Horario::leerTramos(string fichero) {
+    ifstream entrada(fichero);
+    string linea;
+    getline(entrada, linea);
+    vector<int> anterior(viajes.size(), -1);
+    int salida = 0;
+
+    while (getline(entrada, linea)) {
+        Tramo t;
+        int duracion, subir, bajar;
+        char sobra;
+        int leidos = sscanf(linea.c_str(), "%d;%d;%d;%d;%d;%d;%d;%d;%d %c",
+                            &t.origen, &t.destino, &t.salida, &t.llegada, &duracion,
+                            &t.viaje, &t.secuencia, &subir, &bajar, &sobra);
+        if (leidos != 9 || t.origen < 0 || t.origen >= red.numElem() ||
+            t.destino < 0 || t.destino >= red.numElem() ||
+            t.viaje < 0 || t.viaje >= (int) viajes.size() ||
+            t.salida < salida || t.llegada < t.salida || t.llegada >= limite() ||
+            duracion != t.llegada - t.salida || subir < 0 || subir > 1 ||
+            bajar < 0 || bajar > 1) {
+            return false;
+        }
+        salida = t.salida;
+        t.subir = subir;
+        t.bajar = bajar;
+
+        // El siguiente número de secuencia puede saltarse posiciones.
+        t.anterior = anterior[t.viaje];
+        if (t.anterior != -1) {
+            Tramo& a = tramos[t.anterior];
+            if (a.destino != t.origen || a.llegada > t.salida ||
+                a.secuencia >= t.secuencia) {
+                return false;
+            }
+        }
+        anterior[t.viaje] = tramos.size();
+        tramos.push_back(t);
+        red.insertar(t.origen, t.destino, duracion);
+    }
+    return entrada.eof() && !tramos.empty();
+}
+
+bool Horario::leer(string carpeta) {
+    carpeta += "/";
+    ifstream entrada(carpeta + "resumen.csv");
+    string linea, campos[5];
+    getline(entrada, linea);
+    int total = 0;
+    while (getline(entrada, linea)) {
+        int n, c;
+        if (!separar(linea, campos, 5) || !(istringstream(campos[1]) >> n) ||
+            !(istringstream(campos[2]) >> c) || n < 0 || c < 0) {
+            return false;
+        }
+        dias.push_back(campos[0]);
+        total += n + c;
+    }
+    if (dias.empty() || !red.leer(carpeta + "vertices.csv") ||
+        !leerViajes(carpeta + "viajes.csv") || !leerCambios(carpeta + "transbordos.csv")) {
+        cerr << "Revisa resumen, vertices, viajes y transbordos." << '\n';
+        return false;
+    }
+    tramos.reserve(total);
+    if (!leerTramos(carpeta + "aristas.csv") || (int) tramos.size() != total) {
+        cerr << "Revisa aristas.csv tras " << tramos.size() << " filas." << '\n';
+        return false;
+    }
+
+    return true;
+}
+
+Grafo& Horario::getGrafo() {
+    return red;
+}
+
+int Horario::limite() {
+    return dias.size() * 86400;
+}
+
+int Horario::getSalida(int tramo) {
+    return tramos[tramo].salida;
+}
+
+int Horario::getLlegada(int tramo) {
+    return tramos[tramo].llegada;
+}
+
+int Horario::getAnterior(int tramo) {
+    return tramos[tramo].anterior;
+}
+
+void Horario::resumen() {
+    red.resumen();
+    cout << "Periodo: " << dias.front() << " a " << dias.back() << " (" << dias.size()
+         << (dias.size() == 1 ? " día)\n" : " días)\n");
+    cout << viajes.size() << " circulaciones y " << tramos.size() << " tramos con horario\n";
+}
+
 // Devuelve el tramo del que se puede bajar para tomar este tren.
-int Horario::cambiar(Tramo& t, int margen) {
+int Horario::cambiar(Tramo& t, int margen, bool permitirEnlace) {
     int v = t.origen;
     list<int>::iterator it = llegadas[v].begin();
     while (it != llegadas[v].end()) {
@@ -27,6 +190,10 @@ int Horario::cambiar(Tramo& t, int margen) {
         it++;
     }
 
+    // Los enlaces entre estaciones no son arcos ferroviarios del camino fijado.
+    if (!permitirEnlace) {
+        return -2;
+    }
     // Cambiar de estación solo está permitido por una regla explícita.
     list<Transbordo>::iterator r = reglas[v].begin();
     while (r != reglas[v].end()) {
@@ -66,7 +233,8 @@ void Horario::anotar(int pos) {
 
 // Recorre los tramos ordenados por salida.
 // padre vale -2 si no se puede tomar el tramo y -1 si inicia el camino.
-void Horario::calcular(int origen, int inicio, int margen, int destino) {
+// P vacío permite cualquier camino. En otro caso, P fija la entrada a cada estación.
+void Horario::calcular(int origen, int inicio, int margen, int destino, const vector<int>& P) {
     ultimo.assign(red.numElem(), -1);
     llegadas.clear();
     llegadas.resize(red.numElem());
@@ -82,6 +250,12 @@ void Horario::calcular(int origen, int inicio, int margen, int destino) {
             break;
         }
 
+        // Se comprueba cada tramo, incluso si seguimos a bordo del mismo tren.
+        // Al encadenar estos arcos solo se puede recorrer el camino mínimo de P.
+        if (!P.empty() && P[t.destino] != t.origen) {
+            continue;
+        }
+
         // Si podemos subir en el origen, el recorrido empieza aquí.
         if (t.origen == origen && t.subir) {
             padre[i] = -1;
@@ -90,7 +264,7 @@ void Horario::calcular(int origen, int inicio, int margen, int destino) {
             padre[i] = t.anterior;
         }
         else if (t.subir) {
-            padre[i] = cambiar(t, margen);
+            padre[i] = cambiar(t, margen, P.empty());
         }
         if (padre[i] != -2 && t.bajar) {
             anotar(i);
@@ -98,13 +272,43 @@ void Horario::calcular(int origen, int inicio, int margen, int destino) {
     }
 }
 
-void Horario::reconstruir(int destino, list<int>& camino) {
+void Horario::buscarDesde(int origen, int inicio, int margen, const vector<int>& P,
+                          vector<int>& horas) {
+    calcular(origen, inicio, margen, -1, P);
+    // Las consultas de regreso pueden reutilizar ultimo y padre sin borrar la ida.
+    ultimoIda.swap(ultimo);
+    padreIda.swap(padre);
+    horas.resize(red.numElem());
+    for (int i = 0; i < red.numElem(); i++) {
+        horas[i] = ultimoIda[i] == -1 ? -1 : tramos[ultimoIda[i]].llegada;
+    }
+}
+
+static void formarCamino(int pos, const vector<int>& padre, list<int>& camino) {
     camino.clear();
-    int pos = ultimo[destino];
     while (pos != -1) {
         camino.push_front(pos);
         pos = padre[pos];
     }
+}
+
+void Horario::reconstruir(int destino, list<int>& camino) {
+    if (ultimoIda.empty()) {
+        camino.clear();
+        return;
+    }
+    formarCamino(ultimoIda[destino], padreIda, camino);
+}
+
+bool Horario::buscarCamino(int origen, int destino, int inicio, int margen, list<int>& camino) {
+    const vector<int> libre;
+    calcular(origen, inicio, margen, destino, libre);
+    if (ultimo[destino] == -1) {
+        // Si falla la consulta se conserva el último regreso válido.
+        return false;
+    }
+    formarCamino(ultimo[destino], padre, camino);
+    return true;
 }
 
 string Horario::fecha(int tiempo) {
@@ -116,8 +320,8 @@ string Horario::fecha(int tiempo) {
 }
 
 // Agrupa las paradas consecutivas de un mismo tren.
-void Horario::mostrar(list<int>& camino) {
-    list<int>::iterator it = camino.begin();
+void Horario::mostrar(const list<int>& camino) {
+    list<int>::const_iterator it = camino.begin();
     int anterior = -1;
     int trenes = 0;
     while (it != camino.end()) {
@@ -145,98 +349,4 @@ void Horario::mostrar(list<int>& camino) {
              << trenes << (trenes == 1 ? " tren, " : " trenes, ")
              << trenes - 1 << (trenes == 2 ? " transbordo" : " transbordos") << '\n';
     }
-}
-
-void Horario::ruta(int origen, int destino, int inicio, int margen) {
-    if (origen == destino) {
-        cout << "Ya estás en el destino. 0 tramos" << '\n';
-        return;
-    }
-    calcular(origen, inicio, margen, destino);
-    if (ultimo[destino] == -1) {
-        cout << "Sin ruta en el intervalo" << '\n';
-        return;
-    }
-
-    list<int> camino;
-    reconstruir(destino, camino);
-    mostrar(camino);
-    cout << "Segundos desde la hora solicitada: "
-         << tramos[ultimo[destino]].llegada - inicio << '\n';
-}
-
-// Elige la ciudad nueva a la que se puede llegar antes.
-// Antes de aceptar la visita comprueba que se puede volver a Murcia.
-void Horario::circuito(int horas, int margen) {
-    int murcia = red.getMurcia();
-    int actual = murcia;
-    int inicio = 0;
-    int visitas = 0;
-    vector<bool> visitada(red.numElem(), false);
-    list<int> ida, vuelta;
-    vector<int> opciones, padreIda;
-    cout << "Estancia mínima: " << horas << " h. Margen general: "
-         << margen / 60 << " min" << '\n';
-
-    while (inicio < limite()) {
-        calcular(actual, inicio, margen, -1);
-        opciones.swap(ultimo);
-        padreIda.swap(padre);
-        int elegido = -1;
-        int salida = 0;
-
-        // Una estación sin regreso no descarta otras de su ciudad.
-        while (elegido == -1) {
-            int mejor = limite();
-            int v = -1;
-            for (int i = 0; i < red.numElem(); i++) {
-                if (opciones[i] != -1 && !visitada[i] && i != actual &&
-                    !red.estacion(i).getCiudad().empty() &&
-                    tramos[opciones[i]].llegada < mejor) {
-                    mejor = tramos[opciones[i]].llegada;
-                    v = i;
-                }
-            }
-            if (v == -1 || mejor + horas * 3600 >= limite()) {
-                break;
-            }
-
-            salida = mejor + horas * 3600;
-            calcular(v, salida, margen, murcia);
-            if (ultimo[murcia] != -1) {
-                elegido = v;
-                reconstruir(murcia, vuelta);
-            }
-            else {
-                opciones[v] = -1;
-            }
-        }
-
-        if (elegido == -1) {
-            break;
-        }
-        ultimo.swap(opciones);
-        padre.swap(padreIda);
-        reconstruir(elegido, ida);
-        string ciudad = red.estacion(elegido).getCiudad();
-        visitas++;
-        cout << "Visita " << visitas << ". " << ciudad << '\n';
-        mostrar(ida);
-        cout << "  Disponible desde " << fecha(salida) << '\n';
-        for (int i = 0; i < red.numElem(); i++) {
-            if (red.estacion(i).getCiudad() == ciudad) {
-                visitada[i] = true;
-            }
-        }
-        actual = elegido;
-        inicio = salida;
-    }
-    if (visitas == 0) {
-        cout << "Sin circuito en el intervalo" << '\n';
-        return;
-    }
-    cout << "Regreso a Murcia" << '\n';
-    mostrar(vuelta);
-    cout << "Total: " << visitas << (visitas == 1 ? " ciudad." : " ciudades.") << " Llegada a Murcia: "
-         << fecha(tramos[vuelta.back()].llegada) << '\n';
 }
